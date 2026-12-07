@@ -1,5 +1,12 @@
 # Changelog
 
+V1.3 - 07.12.2026:
+
+* Beschreibung im Manifest auf unter 132 Zeichen gekürzt (Chrome Web Store)
+* Datenschutzerklärung für GitHub Pages (docs/datenschutz.html)
+* src.zip in .gitignore aufgenommen
+
+
 V1.2 - 07.12.2026:
 
 * Neues Design: Schwarz/Weiß mit Blau als Akzentfarbe
