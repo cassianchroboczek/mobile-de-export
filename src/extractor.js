@@ -64,7 +64,7 @@ function extractListing() {
     while (dd && dd.tagName !== 'DD') dd = dd.tagName === 'DT' ? null : dd.nextElementSibling;
     const k = txt(dt).replace(/:$/, '');
     const v = txt(dd).replace(/\n+/g, ', ');
-    if (k && v && !seen.has(k)) { seen.add(k); facts.push(`${k}: ${v}`); }
+    if (k && v && !seen.has(k)) { seen.add(k); facts.push([k, v]); }
   });
 
   // --- Ausstattung ---
@@ -86,23 +86,26 @@ function extractListing() {
   // --- Ergebnis zusammenbauen ---
   const url = location.href.split('#')[0];
   const adId = new URL(location.href).searchParams.get('id') || (location.pathname.match(/(\d{6,})/) || [])[1] || '';
+  const priceDigits = price.replace(/\(.*$/, '').replace(/[^\d]/g, '');
+  const priceValue = priceDigits ? Number(priceDigits) : (ld?.offers?.price ? Number(ld.offers.price) : null);
 
-  const out = [];
-  out.push(title);
-  if (price) out.push(`Preis: ${price}${priceRating ? ' (' + priceRating.replace(/\n+/g, ', ') + ')' : ''}`);
-  if (adId) out.push(`Inserat-ID: ${adId}`);
-  out.push(`Link: ${url}`);
+  const data = {
+    title,
+    price,
+    priceValue,
+    priceRating: priceRating.replace(/\n+/g, ', '),
+    adId,
+    url,
+    facts,
+    techText: facts.length ? '' : (techSec?.body || ''),
+    features,
+    description,
+    seller,
+    extractedAt: new Date().toISOString()
+  };
 
-  if (facts.length) out.push('', '== Technische Daten ==', ...facts);
-  else if (techSec?.body) out.push('', '== Technische Daten ==', techSec.body);
-
-  if (features.length) out.push('', '== Ausstattung ==', ...features.map((f) => '- ' + f));
-  if (description) out.push('', '== Fahrzeugbeschreibung ==', description);
-  if (seller) out.push('', '== Anbieter ==', seller);
-
-  const text = out.join('\n');
   const ok = !!(facts.length || techSec || description || price);
   return ok
-    ? { ok: true, text }
-    : { ok: false, text, error: 'Kein Inserat erkannt. Bist du auf einer Detailseite eines Fahrzeugs?' };
+    ? { ok: true, data }
+    : { ok: false, data, error: 'Kein Inserat erkannt. Bist du auf einer Detailseite eines Fahrzeugs?' };
 }

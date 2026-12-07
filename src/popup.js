@@ -1,5 +1,15 @@
-const statusEl = document.getElementById('status');
-const output = document.getElementById('output');
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
+const output = $('output');
+const formatSel = $('format');
+
+let current = null;      // Daten des Inserats im aktiven Tab
+let list = [];           // gesammelte Inserate (chrome.storage.local)
+let view = 'listing';    // was im Textfeld steht: 'listing' oder 'list'
+let clearArmed = false;
+
+const fmt = () => formatSel.value;
+const sameAd = (a, b) => (a.adId && a.adId === b.adId) || a.url === b.url;
 
 function setStatus(msg, cls = '') {
   statusEl.textContent = msg;
@@ -18,11 +28,67 @@ async function copyText(text) {
   }
 }
 
+function render() {
+  if (view === 'list') output.value = list.length ? formatList(list, fmt()) : '';
+  else output.value = current ? formatListing(current, fmt()) : output.value;
+}
+
+async function saveList() {
+  await chrome.storage.local.set({ list });
+  renderList();
+}
+
+function renderList() {
+  $('count').textContent = `(${list.length})`;
+  $('empty').hidden = list.length > 0;
+  for (const id of ['list-copy', 'list-save', 'list-clear']) $(id).disabled = !list.length;
+
+  const ul = $('list');
+  ul.replaceChildren(...list.map((d, i) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = d.url;
+    a.target = '_blank';
+    a.textContent = d.title;
+    a.title = d.title;
+    const price = document.createElement('span');
+    price.className = 'price';
+    price.textContent = d.price;
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = 'Aus Liste entfernen';
+    del.addEventListener('click', async () => {
+      list.splice(i, 1);
+      await saveList();
+      if (view === 'list') render();
+      updateAddButton();
+    });
+    li.append(a, price, del);
+    return li;
+  }));
+  updateAddButton();
+}
+
+function updateAddButton() {
+  const btn = $('add');
+  btn.disabled = !current;
+  btn.textContent = current && list.some((d) => sameAd(d, current)) ? 'In Liste aktualisieren' : 'Zur Liste hinzufügen';
+}
+
 async function run() {
+  view = 'listing';
   setStatus('Lese Inserat …');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !/^https:\/\/([a-z0-9-]+\.)*mobile\.de\//i.test(tab.url || '')) {
-    setStatus('Bitte zuerst ein Inserat auf mobile.de öffnen.', 'err');
+    current = null;
+    updateAddButton();
+    if (list.length) {
+      view = 'list';
+      render();
+      setStatus(`Kein Inserat geöffnet – Vorschau der Liste (${list.length})`);
+    } else {
+      setStatus('Bitte zuerst ein Inserat auf mobile.de öffnen.', 'err');
+    }
     return;
   }
   try {
@@ -31,22 +97,85 @@ async function run() {
       func: extractListing
     });
     if (!result || !result.ok) {
+      current = null;
+      updateAddButton();
       setStatus(result?.error || 'Auf dieser Seite wurde kein Inserat gefunden.', 'err');
-      output.value = result?.text || '';
+      output.value = result?.data ? formatListing(result.data, fmt()) : '';
       return;
     }
-    output.value = result.text;
-    const ok = await copyText(result.text);
-    setStatus(ok ? '✓ In die Zwischenablage kopiert' : 'Text eingelesen. Bitte „Kopieren“ klicken.', ok ? 'ok' : '');
+    current = result.data;
+    updateAddButton();
+    render();
+    const ok = await copyText(output.value);
+    setStatus(ok ? '✓ In die Zwischenablage kopiert' : 'Inserat eingelesen. Bitte „Kopieren“ klicken.', ok ? 'ok' : '');
   } catch (e) {
     setStatus('Fehler: ' + e.message, 'err');
   }
 }
 
-document.getElementById('copy').addEventListener('click', async () => {
+formatSel.addEventListener('change', () => {
+  chrome.storage.local.set({ format: fmt() });
+  render();
+});
+
+$('copy').addEventListener('click', async () => {
   const ok = await copyText(output.value);
   setStatus(ok ? '✓ In die Zwischenablage kopiert' : 'Kopieren fehlgeschlagen', ok ? 'ok' : 'err');
 });
-document.getElementById('reload').addEventListener('click', run);
 
-run();
+$('add').addEventListener('click', async () => {
+  if (!current) return;
+  const i = list.findIndex((d) => sameAd(d, current));
+  if (i >= 0) list[i] = current; else list.push(current);
+  await saveList();
+  setStatus(i >= 0 ? '✓ Eintrag in der Liste aktualisiert' : `✓ Zur Liste hinzugefügt (${list.length})`, 'ok');
+});
+
+$('reload').addEventListener('click', run);
+
+$('list-copy').addEventListener('click', async () => {
+  view = 'list';
+  render();
+  const ok = await copyText(output.value);
+  const label = FORMATS[fmt()].label;
+  setStatus(ok ? `✓ Liste (${list.length}) als ${label} kopiert` : 'Kopieren fehlgeschlagen', ok ? 'ok' : 'err');
+});
+
+$('list-save').addEventListener('click', () => {
+  view = 'list';
+  render();
+  const f = FORMATS[fmt()];
+  // BOM, damit Excel Umlaute in CSV-Dateien korrekt erkennt
+  const content = (fmt() === 'csv' ? '﻿' : '') + output.value;
+  const blob = new Blob([content], { type: `${f.mime};charset=utf-8` });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mobile-de-vergleich-${new Date().toISOString().slice(0, 10)}.${f.ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setStatus(`✓ Datei gespeichert (${list.length} Inserate)`, 'ok');
+});
+
+$('list-clear').addEventListener('click', async () => {
+  const btn = $('list-clear');
+  if (!clearArmed) {
+    clearArmed = true;
+    btn.textContent = 'Wirklich?';
+    setTimeout(() => { clearArmed = false; btn.textContent = 'Leeren'; }, 3000);
+    return;
+  }
+  clearArmed = false;
+  btn.textContent = 'Leeren';
+  list = [];
+  await saveList();
+  if (view === 'list') output.value = '';
+  setStatus('Liste geleert');
+});
+
+(async () => {
+  const stored = await chrome.storage.local.get(['list', 'format']);
+  list = stored.list || [];
+  if (stored.format && FORMATS[stored.format]) formatSel.value = stored.format;
+  renderList();
+  run();
+})();
