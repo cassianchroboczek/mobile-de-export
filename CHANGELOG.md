@@ -1,5 +1,12 @@
 # Changelog
 
+V1.2 - 07.12.2026:
+
+* Neues Design: Schwarz/Weiß mit Blau als Akzentfarbe
+* Dunkelmodus folgt automatisch der Systemeinstellung
+* Neues Logo als Icon
+
+
 V1.1 - 07.12.2026:
 
 * Ausgabeformate: neben Text jetzt auch Markdown, CSV und JSON

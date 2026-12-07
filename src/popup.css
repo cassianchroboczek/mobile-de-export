@@ -1,26 +1,60 @@
-body { width: 480px; margin: 0; padding: 12px; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: #1a1a1a; background: #fff; }
-.top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+/* Farben: Schwarz/Weiß mit Blau als Akzent. Dunkelmodus folgt der Systemeinstellung. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --muted: #6b6b6b;
+  --border: #e5e5e5;
+  --surface: #f5f5f5;
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+  --error: #dc2626;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #f5f5f5;
+    --muted: #a3a3a3;
+    --border: #262626;
+    --surface: #171717;
+    --accent: #3b82f6;
+    --error: #f87171;
+  }
+}
+
+body { width: 480px; margin: 0; padding: 14px; font: 13px/1.45 system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
+
+/* Kopfzeile: Status links, Formatauswahl rechts */
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 #status { flex: 1; font-weight: 600; }
-#status.ok { color: #137333; }
-#status.err { color: #b3261e; }
-.fmt { display: flex; align-items: center; gap: 6px; color: #555; }
-select { padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
-textarea { width: 100%; box-sizing: border-box; height: 300px; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
-.row { display: flex; gap: 8px; margin-top: 8px; }
-button { flex: 1; padding: 8px; border: 0; border-radius: 6px; background: #0b57d0; color: #fff; font-weight: 600; cursor: pointer; }
-button.secondary { background: #e8eaed; color: #1a1a1a; }
-button.danger { flex: 0 0 auto; color: #b3261e; }
+#status.ok { color: var(--accent); }
+#status.err { color: var(--error); }
+.fmt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+
+select, textarea { color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+select { padding: 4px 6px; font: inherit; }
+textarea { width: 100%; box-sizing: border-box; height: 300px; padding: 10px; font: 12px/1.45 ui-monospace, Menlo, monospace; resize: vertical; }
+select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+/* Knöpfe: Hauptaktion in Akzentfarbe, Rest neutral */
+.row { display: flex; gap: 8px; margin-top: 10px; }
+button { flex: 1; padding: 8px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; }
+button.secondary { border-color: var(--border); background: var(--surface); color: var(--fg); }
+button.danger { flex: 0 0 auto; color: var(--error); }
 #reload { flex: 0 0 auto; padding: 8px 12px; }
-button:hover:not(:disabled) { filter: brightness(0.95); }
-button:disabled { opacity: 0.5; cursor: default; }
-#list-section { margin-top: 14px; padding-top: 10px; border-top: 1px solid #e0e0e0; }
+button:hover:not(:disabled) { filter: brightness(0.92); }
+button:disabled { opacity: 0.4; cursor: default; }
+
+/* Vergleichsliste */
+#list-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .list-head { font-weight: 600; margin-bottom: 6px; }
-#count { color: #555; font-weight: 400; }
+#count { color: var(--muted); font-weight: 400; }
 #list { list-style: none; margin: 0; padding: 0; max-height: 150px; overflow-y: auto; }
-#list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
-#list li a { flex: 1; color: #0b57d0; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#list li a:hover { text-decoration: underline; }
-#list li .price { color: #555; white-space: nowrap; }
-#list li button { flex: 0 0 auto; padding: 0 6px; background: none; color: #888; font-size: 15px; line-height: 1; }
-#list li button:hover { color: #b3261e; }
-#empty { color: #777; font-size: 12px; }
+#list li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+#list li a { flex: 1; color: var(--fg); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list li a:hover { color: var(--accent); }
+#list li .price { color: var(--muted); white-space: nowrap; }
+#list li button { flex: 0 0 auto; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; }
+#list li button:hover { color: var(--error); filter: none; }
+#empty { color: var(--muted); font-size: 12px; }
