@@ -60,6 +60,7 @@ function listToMarkdown(items) {
   rows.push(['Preis', ...items.map(priceLine)]);
   rows.push(['Inserat-ID', ...items.map((d) => d.adId)]);
   for (const k of factKeys(items)) rows.push([k, ...items.map((d) => factValue(d, k))]);
+  if (items.some((d) => d.techText)) rows.push(['Technische Daten', ...items.map((d) => d.techText || '')]);
   rows.push(['Ausstattung', ...items.map((d) => d.features?.length ? `${d.features.length} Merkmale` : '')]);
   return mdTable(rows);
 }
@@ -72,11 +73,11 @@ const csvCell = (s) => {
 
 function listToCsv(items) {
   const keys = factKeys(items);
-  const header = ['Titel', 'Preis', 'Preis (EUR)', 'Preisbewertung', 'Inserat-ID', 'Link', ...keys, 'Ausstattung', 'Fahrzeugbeschreibung', 'Anbieter', 'Erfasst am'];
+  const header = ['Titel', 'Preis', 'Preis (EUR)', 'Preisbewertung', 'Inserat-ID', 'Link', ...keys, 'Technische Daten (Text)', 'Ausstattung', 'Fahrzeugbeschreibung', 'Anbieter', 'Erfasst am'];
   const rows = items.map((d) => [
     d.title, d.price, d.priceValue ?? '', d.priceRating, d.adId, d.url,
-    ...keys.map((k) => factValue(d, k)),
-    (d.features || []).join(', '), d.description || d.techText, d.seller, d.extractedAt
+    ...keys.map((k) => factValue(d, k)), d.techText || '',
+    (d.features || []).join(', '), d.description, d.seller, d.extractedAt
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
 }

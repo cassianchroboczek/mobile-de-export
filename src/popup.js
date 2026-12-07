@@ -33,9 +33,12 @@ function render() {
   else output.value = current ? formatListing(current, fmt()) : output.value;
 }
 
+const STORAGE_HINT = 'Speichern nicht möglich. Bitte die Erweiterung unter chrome://extensions neu laden (Pfeil-Symbol).';
+
 async function saveList() {
-  await chrome.storage.local.set({ list });
   renderList();
+  if (!chrome.storage?.local) throw new Error(STORAGE_HINT);
+  await chrome.storage.local.set({ list });
 }
 
 function renderList() {
@@ -107,14 +110,16 @@ async function run() {
     updateAddButton();
     render();
     const ok = await copyText(output.value);
-    setStatus(ok ? '✓ In die Zwischenablage kopiert' : 'Inserat eingelesen. Bitte „Kopieren“ klicken.', ok ? 'ok' : '');
+    const n = current.facts.length;
+    const info = n ? `${n} Merkmale` : 'technische Daten nicht erkannt';
+    setStatus(ok ? `✓ Kopiert · ${info}` : `Eingelesen · ${info}. Bitte „Kopieren“ klicken.`, ok && n ? 'ok' : '');
   } catch (e) {
     setStatus('Fehler: ' + e.message, 'err');
   }
 }
 
 formatSel.addEventListener('change', () => {
-  chrome.storage.local.set({ format: fmt() });
+  chrome.storage?.local?.set({ format: fmt() });
   render();
 });
 
@@ -127,7 +132,12 @@ $('add').addEventListener('click', async () => {
   if (!current) return;
   const i = list.findIndex((d) => sameAd(d, current));
   if (i >= 0) list[i] = current; else list.push(current);
-  await saveList();
+  try {
+    await saveList();
+  } catch (e) {
+    setStatus(e.message, 'err');
+    return;
+  }
   setStatus(i >= 0 ? '✓ Eintrag in der Liste aktualisiert' : `✓ Zur Liste hinzugefügt (${list.length})`, 'ok');
 });
 
@@ -173,9 +183,14 @@ $('list-clear').addEventListener('click', async () => {
 });
 
 (async () => {
-  const stored = await chrome.storage.local.get(['list', 'format']);
-  list = stored.list || [];
-  if (stored.format && FORMATS[stored.format]) formatSel.value = stored.format;
+  try {
+    const stored = await chrome.storage.local.get(['list', 'format']);
+    list = stored.list || [];
+    if (stored.format && FORMATS[stored.format]) formatSel.value = stored.format;
+  } catch (e) {
+    console.warn('Gespeicherte Liste nicht lesbar:', e);
+  }
   renderList();
-  run();
+  await run();
+  if (!chrome.storage?.local) setStatus(STORAGE_HINT, 'err');
 })();

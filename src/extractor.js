@@ -54,18 +54,41 @@ function extractListing() {
   if (!price && ld?.offers?.price) price = `${Number(ld.offers.price).toLocaleString('de-DE')} ${ld.offers.priceCurrency === 'EUR' ? '€' : (ld.offers.priceCurrency || '')}`.trim();
   const priceRating = txt(main.querySelector('[data-testid*="price-rating" i], [data-testid*="price-evaluation" i]'));
 
-  // --- Technische Daten (dt/dd-Paare) ---
-  const techSec = section(/^technische daten$/i);
-  const scope = techSec?.el || main;
+  // --- Technische Daten ---
+  const techSec = section(/^technische daten/i);
   const facts = [];
   const seen = new Set();
-  scope.querySelectorAll('dt').forEach((dt) => {
+  const addFact = (k, v) => {
+    k = clean(k).replace(/:$/, '');
+    v = clean(v).replace(/\n+/g, ', ');
+    if (k && v && k.length <= 60 && !seen.has(k)) { seen.add(k); facts.push([k, v]); }
+  };
+
+  // 1) Klassische dt/dd-Paare
+  (techSec?.el || main).querySelectorAll('dt').forEach((dt) => {
     let dd = dt.nextElementSibling;
     while (dd && dd.tagName !== 'DD') dd = dd.tagName === 'DT' ? null : dd.nextElementSibling;
-    const k = txt(dt).replace(/:$/, '');
-    const v = txt(dd).replace(/\n+/g, ', ');
-    if (k && v && !seen.has(k)) { seen.add(k); facts.push([k, v]); }
+    addFact(txt(dt), txt(dd));
   });
+
+  if (!facts.length && techSec) {
+    // 2) Zeilen aus genau zwei Textspalten (Bezeichnung | Wert), z. B. <div><span>Kilometerstand</span><span>120.000 km</span></div>
+    const rows = [...techSec.el.querySelectorAll('*')].filter((el) => {
+      const kids = [...el.children].filter((c) => txt(c));
+      if (kids.length !== 2) return false;
+      const [a, b] = kids.map(txt);
+      return a.length <= 60 && !a.includes('\n') && b.length <= 300;
+    });
+    rows.filter((r) => !rows.some((o) => o !== r && r.contains(o)))
+      .forEach((r) => { const [a, b] = [...r.children].filter((c) => txt(c)); addFact(txt(a), txt(b)); });
+  }
+
+  if (!facts.length && techSec) {
+    // 3) Fließtext „Bezeichnung: Wert“ oder abwechselnd Bezeichnung / Wert
+    const lines = techSec.body.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.every((l) => /^[^:]{1,60}:\s*\S/.test(l))) lines.forEach((l) => { const i = l.indexOf(':'); addFact(l.slice(0, i), l.slice(i + 1)); });
+    else if (lines.length >= 4 && lines.length % 2 === 0) for (let i = 0; i < lines.length; i += 2) addFact(lines[i], lines[i + 1]);
+  }
 
   // --- Ausstattung ---
   let features = [];
@@ -104,7 +127,7 @@ function extractListing() {
     extractedAt: new Date().toISOString()
   };
 
-  const ok = !!(facts.length || techSec || description || price);
+  const ok = !!(title && (facts.length || techSec || description || price || adId));
   return ok
     ? { ok: true, data }
     : { ok: false, data, error: 'Kein Inserat erkannt. Bist du auf einer Detailseite eines Fahrzeugs?' };

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "mobile.de Inserat kopieren",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Kopiert die wichtigsten Infos eines mobile.de-Inserats als Text, Markdown, CSV oder JSON und sammelt mehrere Inserate in einer Vergleichsliste.",
   "permissions": ["activeTab", "scripting", "clipboardWrite", "storage"],
   "action": {
