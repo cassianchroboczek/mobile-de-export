@@ -1,5 +1,10 @@
 # Changelog
 
+V1.4 - 13.12.2026:
+
+* README: Download-Link zum Chrome Web Store
+
+
 V1.3 - 07.12.2026:
 
 * Beschreibung im Manifest auf unter 132 Zeichen gekürzt (Chrome Web Store)
